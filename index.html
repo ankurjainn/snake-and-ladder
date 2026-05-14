@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snake & Ladder</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: #0f0f1a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', sans-serif;
+      color: #eee;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      letter-spacing: 5px;
+      color: #e94560;
+      margin-bottom: 1.2rem;
+      text-shadow: 0 0 20px rgba(233,69,96,0.4);
+    }
+
+    #game-wrap {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+
+    canvas {
+      border-radius: 12px;
+      box-shadow: 0 0 50px rgba(0,0,0,0.7);
+      display: block;
+    }
+
+    /* --- PANEL --- */
+    #panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.1rem;
+      width: 190px;
+    }
+
+    /* --- DICE --- */
+    #dice-wrap {
+      background: #f0f0f0;
+      border-radius: 14px;
+      width: 88px;
+      height: 88px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 10px;
+      gap: 5px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5), inset 0 -3px 6px rgba(0,0,0,0.15);
+    }
+
+    #dice-wrap > div {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #1a1a2e;
+      box-shadow: inset 1px 1px 2px rgba(255,255,255,0.1);
+    }
+
+    /* --- PLAYER CARDS --- */
+    .p-card {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: #16213e;
+      border-radius: 10px;
+      border: 2px solid #2a2a4a;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .p-card.active {
+      border-color: #e94560;
+      box-shadow: 0 0 12px rgba(233,69,96,0.3);
+    }
+
+    .p-name { font-weight: 700; font-size: 0.9rem; }
+    .p-pos  { color: #778; font-size: 0.78rem; margin-top: 4px; }
+
+    /* --- BUTTONS --- */
+    #roll-btn {
+      width: 100%;
+      padding: 0.75rem 0;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      background: #e94560;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 4px 15px rgba(233,69,96,0.4);
+    }
+
+    #roll-btn:hover:not(:disabled) {
+      background: #c7304e;
+      box-shadow: 0 4px 20px rgba(233,69,96,0.6);
+    }
+
+    #roll-btn:active:not(:disabled) { transform: scale(0.97); }
+    #roll-btn:disabled { background: #333; box-shadow: none; cursor: default; }
+
+    /* --- STATUS / NEW GAME --- */
+    #msg {
+      text-align: center;
+      font-size: 0.88rem;
+      color: #a8dadc;
+      min-height: 2.8rem;
+      line-height: 1.5;
+    }
+
+    #new-btn {
+      display: none;
+      width: 100%;
+      padding: 0.65rem 0;
+      background: #0f3460;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      transition: background 0.2s;
+    }
+
+    #new-btn:hover { background: #1a5490; }
+
+    /* --- LEGEND --- */
+    .legend {
+      font-size: 0.73rem;
+      color: #556;
+      line-height: 1.8;
+      text-align: left;
+      width: 100%;
+    }
+
+    .legend-row { display: flex; align-items: center; gap: 6px; }
+
+    .leg-swatch {
+      width: 28px;
+      height: 6px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>SNAKE &amp; LADDER</h1>
+
+  <div id="game-wrap">
+    <canvas id="board" width="600" height="600"></canvas>
+
+    <div id="panel">
+      <div id="dice-wrap"></div>
+
+      <div id="p1card" class="p-card active">
+        <div class="p-name" style="color:#4fc3f7">&#9679; Player 1</div>
+        <div class="p-pos" id="p1pos">At Start</div>
+      </div>
+
+      <div id="p2card" class="p-card">
+        <div class="p-name" style="color:#ffb74d">&#9679; Player 2</div>
+        <div class="p-pos" id="p2pos">At Start</div>
+      </div>
+
+      <button id="roll-btn">ROLL DICE</button>
+      <div id="msg">Player 1's turn</div>
+      <button id="new-btn">NEW GAME</button>
+
+      <div class="legend">
+        <div class="legend-row">
+          <div class="leg-swatch" style="background:#4caf50"></div> Ladder (climb up)
+        </div>
+        <div class="legend-row">
+          <div class="leg-swatch" style="background:#e94560"></div> Snake (slide down)
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const CV  = document.getElementById('board');
+  const ctx = CV.getContext('2d');
+  const PAD = 10;
+  const C   = 58;   // cell size
+
+  // Snakes: head → tail  (land on head, slide to tail)
+  const SNAKES  = {99:78, 95:75, 93:73, 87:24, 64:60, 62:19, 54:34, 17:7};
+  // Ladders: foot → top
+  const LADDERS = {4:14, 9:31, 20:38, 28:84, 40:59, 51:67, 63:81, 71:91};
+
+  // Dice dot layout: [row, col] in a 3×3 grid (0-indexed)
+  const DICE = {
+    1: [[1,1]],
+    2: [[0,2],[2,0]],
+    3: [[0,2],[1,1],[2,0]],
+    4: [[0,0],[0,2],[2,0],[2,2]],
+    5: [[0,0],[0,2],[1,1],[2,0],[2,2]],
+    6: [[0,0],[1,0],[2,0],[0,2],[1,2],[2,2]],
+  };
+
+  // State
+  let pos  = [0, 0];
+  let turn = 0;
+  let over = false;
+  let busy = false;
+
+  /* ---- helpers ---- */
+
+  // Returns canvas centre {x,y} for a board square (1-100)
+  function sq(n) {
+    const i   = n - 1;
+    const row = Math.floor(i / 10);                          // 0 = bottom
+    const col = row % 2 === 0 ? i % 10 : 9 - (i % 10);     // even rows L→R, odd R→L
+    return {
+      x: PAD + col * C + C / 2,
+      y: PAD + (9 - row) * C + C / 2,
+    };
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  /* ---- draw ---- */
+
+  function drawBoard() {
+    ctx.clearRect(0, 0, 600, 600);
+
+    // Board background
+    ctx.fillStyle = '#1a1a2e';
+    ctx.beginPath(); ctx.roundRect(0, 0, 600, 600, 14); ctx.fill();
+
+    // Cells
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        const x = PAD + c * C;
+        const y = PAD + r * C;
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#d8e8f4' : '#b4cfe4';
+        ctx.beginPath(); ctx.roundRect(x + 1, y + 1, C - 2, C - 2, 4); ctx.fill();
+
+        // Square number
+        const brow = 9 - r;
+        const num  = brow % 2 === 0 ? brow * 10 + c + 1 : brow * 10 + (9 - c) + 1;
+        ctx.fillStyle = '#5a6a80';
+        ctx.font = '8.5px Segoe UI';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(num, x + 3, y + 3);
+      }
+    }
+
+    // Start / Finish highlights
+    const s1  = sq(1);
+    const s100 = sq(100);
+    ctx.fillStyle = 'rgba(76,175,80,0.25)';
+    ctx.beginPath(); ctx.arc(s1.x, s1.y, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(233,69,96,0.25)';
+    ctx.beginPath(); ctx.arc(s100.x, s100.y, 22, 0, Math.PI * 2); ctx.fill();
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 7.5px Segoe UI';
+    ctx.fillStyle = '#4caf50'; ctx.fillText('START',  s1.x,   s1.y   + 10);
+    ctx.fillStyle = '#e94560'; ctx.fillText('FINISH', s100.x, s100.y + 10);
+
+    // Ladders & Snakes
+    for (const [a, b] of Object.entries(LADDERS)) drawLadder(+a, +b);
+    for (const [a, b] of Object.entries(SNAKES))  drawSnake(+a, +b);
+
+    // Players
+    drawPlayers();
+  }
+
+  function drawLadder(foot, top) {
+    const a = sq(foot), b = sq(top);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const nx = (-dy / len) * 7, ny = (dx / len) * 7;
+
+    // Rails
+    ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      ctx.strokeStyle = '#1b5e20';
+      ctx.beginPath();
+      ctx.moveTo(a.x + s * nx, a.y + s * ny);
+      ctx.lineTo(b.x + s * nx, b.y + s * ny);
+      ctx.stroke();
+    }
+
+    // Rungs
+    ctx.strokeStyle = '#66bb6a'; ctx.lineWidth = 2.5;
+    const rungs = Math.max(2, Math.round(len / 20));
+    for (let i = 1; i < rungs; i++) {
+      const t = i / rungs;
+      const rx = a.x + dx * t, ry = a.y + dy * t;
+      ctx.beginPath();
+      ctx.moveTo(rx - nx, ry - ny);
+      ctx.lineTo(rx + nx, ry + ny);
+      ctx.stroke();
+    }
+
+    // End knobs
+    for (const pt of [a, b]) {
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#4caf50'; ctx.fill();
+      ctx.strokeStyle = '#1b5e20'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+  }
+
+  function drawSnake(head, tail) {
+    const h = sq(head), t = sq(tail);
+    const dx = t.x - h.x, dy = t.y - h.y;
+    const len = Math.hypot(dx, dy);
+    const px = -dy / len, py = dx / len;
+    const wave = Math.min(len * 0.38, 55);
+
+    // Control points for S-curve
+    const cx1 = h.x + dx * 0.33 + px * wave;
+    const cy1 = h.y + dy * 0.33 + py * wave;
+    const cx2 = h.x + dx * 0.67 - px * wave;
+    const cy2 = h.y + dy * 0.67 - py * wave;
+
+    // Shadow
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 10; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(h.x + 2, h.y + 2);
+    ctx.bezierCurveTo(cx1 + 2, cy1 + 2, cx2 + 2, cy2 + 2, t.x + 2, t.y + 2);
+    ctx.stroke();
+
+    // Body
+    ctx.strokeStyle = '#b71c1c';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.y);
+    ctx.bezierCurveTo(cx1, cy1, cx2, cy2, t.x, t.y);
+    ctx.stroke();
+
+    // Highlight stripe
+    ctx.strokeStyle = '#ef5350';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.y);
+    ctx.bezierCurveTo(cx1, cy1, cx2, cy2, t.x, t.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Head circle
+    ctx.beginPath(); ctx.arc(h.x, h.y, 11, 0, Math.PI * 2);
+    ctx.fillStyle = '#e94560'; ctx.fill();
+    ctx.strokeStyle = 'white'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Eyes
+    for (const ox of [-3.5, 3.5]) {
+      ctx.beginPath(); ctx.arc(h.x + ox, h.y - 3.5, 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = 'white'; ctx.fill();
+      ctx.beginPath(); ctx.arc(h.x + ox, h.y - 3.5, 1.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#111'; ctx.fill();
+    }
+
+    // Tail tip
+    ctx.beginPath(); ctx.arc(t.x, t.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#b71c1c'; ctx.fill();
+  }
+
+  function drawPlayers() {
+    const colors = ['#4fc3f7', '#ffb74d'];
+    for (let i = 0; i < 2; i++) {
+      if (pos[i] === 0) continue;
+      const { x, y } = sq(pos[i]);
+      const ox = i === 0 ? -11 : 11;
+
+      // Drop shadow
+      ctx.beginPath(); ctx.arc(x + ox + 1.5, y + 1.5, 14, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+
+      // Token
+      ctx.beginPath(); ctx.arc(x + ox, y, 14, 0, Math.PI * 2);
+      ctx.fillStyle = colors[i]; ctx.fill();
+      ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+
+      // Label
+      ctx.fillStyle = '#0f0f1a';
+      ctx.font = 'bold 13px Segoe UI';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(i + 1, x + ox, y);
+    }
+  }
+
+  /* ---- dice ---- */
+
+  function showDice(v) {
+    const wrap = document.getElementById('dice-wrap');
+    wrap.innerHTML = '';
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const slot = document.createElement('div');
+        if (DICE[v].some(([dr, dc]) => dr === r && dc === c)) {
+          const dot = document.createElement('div');
+          dot.className = 'dot';
+          slot.appendChild(dot);
+        }
+        wrap.appendChild(slot);
+      }
+    }
+  }
+
+  /* ---- UI helpers ---- */
+
+  function setMsg(s) { document.getElementById('msg').textContent = s; }
+
+  function updateCards() {
+    document.getElementById('p1pos').textContent = pos[0] === 0 ? 'At Start' : `Square ${pos[0]}`;
+    document.getElementById('p2pos').textContent = pos[1] === 0 ? 'At Start' : `Square ${pos[1]}`;
+    document.getElementById('p1card').className = 'p-card' + (turn === 0 ? ' active' : '');
+    document.getElementById('p2card').className = 'p-card' + (turn === 1 ? ' active' : '');
+  }
+
+  /* ---- game logic ---- */
+
+  async function roll() {
+    if (over || busy) return;
+    busy = true;
+    document.getElementById('roll-btn').disabled = true;
+    setMsg('Rolling…');
+
+    // Dice animation
+    for (let i = 0; i < 12; i++) {
+      showDice(Math.ceil(Math.random() * 6));
+      await sleep(65);
+    }
+    const d = Math.ceil(Math.random() * 6);
+    showDice(d);
+
+    const p  = turn;
+    const np = pos[p] + d;
+
+    // Can't overshoot 100
+    if (np > 100) {
+      setMsg(`Player ${p + 1} rolled ${d} — need exact to reach 100!`);
+      turn = 1 - turn; updateCards();
+      await sleep(1200);
+      setMsg(`Player ${turn + 1}'s turn`);
+      busy = false;
+      document.getElementById('roll-btn').disabled = false;
+      return;
+    }
+
+    pos[p] = np; drawBoard(); updateCards();
+    await sleep(450);
+
+    let extra = '';
+
+    if (SNAKES[np] !== undefined) {
+      extra = `Snake! Slides from ${np} down to ${SNAKES[np]} 😬`;
+      pos[p] = SNAKES[np]; drawBoard(); updateCards();
+    } else if (LADDERS[np] !== undefined) {
+      extra = `Ladder! Climbs from ${np} up to ${LADDERS[np]} 🎉`;
+      pos[p] = LADDERS[np]; drawBoard(); updateCards();
+    }
+
+    // Win check
+    if (pos[p] === 100) {
+      setMsg(`Player ${p + 1} wins! 🏆 Congratulations!`);
+      over = true;
+      document.getElementById('new-btn').style.display = 'block';
+      busy = false;
+      return;
+    }
+
+    setMsg(`Player ${p + 1} rolled ${d}${extra ? ' · ' + extra : ''}`);
+    turn = 1 - turn; updateCards();
+    await sleep(900);
+    setMsg(`Player ${turn + 1}'s turn`);
+    busy = false;
+    document.getElementById('roll-btn').disabled = false;
+  }
+
+  function newGame() {
+    pos  = [0, 0];
+    turn = 0; over = false; busy = false;
+    document.getElementById('roll-btn').disabled = false;
+    document.getElementById('new-btn').style.display = 'none';
+    setMsg("Player 1's turn");
+    showDice(1); updateCards(); drawBoard();
+  }
+
+  /* ---- init ---- */
+
+  document.getElementById('roll-btn').addEventListener('click', roll);
+  document.getElementById('new-btn').addEventListener('click', newGame);
+
+  showDice(1);
+  drawBoard();
+  updateCards();
+</script>
+</body>
+</html>
